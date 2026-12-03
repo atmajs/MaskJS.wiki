@@ -1,60 +1,75 @@
-Library supports `HTML` and `Mask` syntaxes. Both are parsed to the `Mask AST`. And you are free to choose which one to use. You can even mix them within one template. 
+MaskJS supports both `HTML` and `Mask` syntax. Both are parsed into a Mask abstract syntax tree (AST). Choose either syntax, or combine them within one template.
 
 
-#### Why do we support two languages?
+#### Why do we support two markups?
 
 
-`HTML` and `Mask` are similar but at the same time opposite to each other.
-`HTML` is a **text-based** markup, and `Mask` is **element-based** markup. We would encourage you to use `Mask` for the application structure. And `HTML` is convenient when you write texts for the application. 
+`Mask` emphasizes the hierarchy of elements and components, making it well suited to describing application structure. `HTML` is convenient for text-heavy content. Both syntaxes can describe the same UI.
 
 
-- `1` **&rsaquo;** :link: [Html](1.1-Markup-Html)
-- `2` **&rsaquo;** :link: [Mask](1.2-Markup-Mask)
+- `1` **&rsaquo;** :link: [HTML](1.1-Html)
+- `2` **&rsaquo;** :link: [Mask](1.2-Mask)
 - `3` [Interpolations](#3-interpolations)
-	- `3.1` [Accessor](#31-property-accessor)
-	- `3.2` [Expression](#32-expression)
-	- `3.3` [Helper](#33-helper)
-	
+    - `3.1` [Accessor](#31-property-accessor)
+    - `3.2` [Expression](#32-expression)
+    - `3.3` [Helper](#33-helper)
+    - `3.4` [Bound expressions](#34-bound-expressions)
+
 - `4` [Compound statements](#4-compound-statements)
 - `5` [Template merging](#5-template-merging)
 
 
 # `3` Interpolations
-This is a complex topic to explain. Template rendering involves **Data Models** and **Controllers**.
-Interpolation quotes: (_start_ `~[`, _end_ `]`). Interpolations are used in TextNodes and inside attribute values.
+
+Interpolations insert values from the **model** or **component scope** into text nodes and attribute values. Use `~[EXPRESSION]` for the full syntax, or a tilde followed directly by a property accessor, such as `~user.name`, for the shorthand syntax.
 
 ### `3.1` Property accessor
 
 ```mask
 ~[ACCESSOR]
+~ACCESSOR
 ```
 
+For simple property paths, the brackets are optional:
+
+```mask
+h4 title='~user.name' > 'Hello, ~user.name!'
+span > '~this.attr.label'
+```
+
+The shorthand reads a contiguous property path containing letters, digits, underscores, dollar signs, and dots. Use brackets for expressions, function calls, helpers, and bindings, such as `~[user.name || "Guest"]`, `~[format(user.name)]`, and `~[bind: user.name]`. Brackets also separate an accessor from adjacent text: `'Hello, ~[user.name].'` keeps the final period outside the accessor. To interpolate the current model itself, use `~[.]`.
+
 - Resolvers
-	- Lookup: `MODEL → CONTROLLERS SCOPE → PARENT CONTROLLERS SCOPE → ...`
+    - Lookup: `MODEL → CONTROLLER SCOPE → PARENT CONTROLLER SCOPE → ...`
 
-		```mask
-		'~[PATH]'
-		```
-	- Lookup: `CURRENT NODES ATTRIBUTES`
+        ```mask
+        '~[PATH]'
+        ```
 
-		```mask
-		'~[$a.PATH]'
-		```
-	- Lookup: `CONTROLLER → PARENT CONTROLLER → ...`
+    - Access the current component's attributes:
 
-		```mask
-		'~[$c.PATH]'
-		```
-	- Sometimes it is needed to refer current model value. Use single `.` dot for this.
+        ```mask
+        '~[this.attr.PATH]'
+        ```
 
-		```mask
-		var letters = ['A', 'B', 'C'];
-		each (letters) {
-			// `each` statement creates new model scope
-			// so here, in the block, model is a string item (A, B, C)
-			'~[.]'
-		}
-		```
+    - Lookup: `CONTROLLER → PARENT CONTROLLER → ...`
+
+        ```mask
+        '~[this.PATH]'
+        ```
+
+        Use `this` to access component properties. If the first property is not defined on the current component, lookup continues through its parent components. The older `$c` and `$` aliases are deprecated; `$a` is also deprecated in favor of `this.attr`.
+
+    - Use a single dot (`.`) to refer to the current model value.
+
+        ```mask
+        var letters = ['A', 'B', 'C'];
+        each (letters) {
+            // `each` statement creates new model scope
+            // so here, in the block, model is a string item (A, B, C)
+            '~[.]'
+        }
+        ```
 
 ```mask
 h4 name='~[foo.name]' > 'Lorem ipsum: ~[foo.bar.qux]'
@@ -63,144 +78,170 @@ h4 name='~[foo.name]' > 'Lorem ipsum: ~[foo.bar.qux]'
 ### `3.2` Expression
 
 ```mask
-~[:EXPRESSION]
-````
+~[EXPRESSION]
+```
 
-Internal engine is used to parse and evaluate expressions. No `eval` is used - so is much faster and safer. Expressions should start with `:` _`(colon)`_
+The expression engine parses and evaluates expressions.
 
 ```mask
-h4 > '~[: user.name == null ? "uknown" : user.name]'
-h4 > '~[: user.name || "uknown" ]'
-h4 > 'Fn call example: ~[: foo(bar, "quux", 1) ]'
+h4 > '~[user.name == null ? "unknown" : user.name]'
+h4 > '~[user.name || "unknown"]'
+h4 > 'Fn call example: ~[foo(bar, "quux", 1)]'
 ```
 
 ### `3.3` Helper
 
-Custom helpers can preprocess expressions or strings
+Custom helpers can preprocess expressions or strings.
 
 ```mask
-'~[HELPER_NAME: DATA]'
+'~[HELPER_NAME: EXPRESSION]'
 ```
+
+### `3.4` Bound expressions
+
+Use the `bind:` utility when text or attributes should update as their expression dependencies change. Without `bind:`, interpolation evaluates the expression during rendering.
+
+```mask
+p > 'Initial name: ~[user.name]'
+p > 'Current name: ~[bind: user.name]'
+p > '~[bind: 1 + calcAge(user.age)]'
+input title='~[bind: user.name]' > dualbind value='user.name';
+```
+
+Use supported `+` statements, such as `+if` and `+for`, for reactive control flow. `dualbind` provides two-way synchronization between a model value and an input or another component that emits changes.
+
+For asynchronous UI, use a component's asynchronous `onRenderStart` hook or the existing `await (...)` block with `@progress`, `@done`, and `@fail`. This block is separate from expression keywords. See [Statements](3-Statements#9-bindings) for reactive statement examples.
 
 # `4` Compound statements
 
-_Same as in Javascript_
+Statements control which nodes are rendered, using expressions similar to JavaScript:
+
 ```mask
 if (EXPRESSION) {
-	// nodes
+    // nodes
 }
 ```
 
-:orange_book: [Read more...**&crarr;**](2-Compound-statements)
+:orange_book: [Read more...**&crarr;**](3-Statements)
 
 
 # `5` Template merging
-Powerful feature to combine 2 or more templates. Based on named placeholders, which start with `@` symbol. This is like "Templates for a Template". Merging occures before render, and relates **only** to templates. Data models, controllers **are not** participate in this Phase. This feature is useful, when you want to encapsulate the template and not to repeat yourself all the time. Examples below show very basic merging template `B` into template `A`. 
+
+Template merging combines two or more templates using named placeholders that begin with `@`. It runs before rendering and operates on template structure rather than model data or controller instances. Use it to share a layout while allowing individual components to supply its content. The examples below merge template `B` into template `A`.
 
 - Merge nodes
 
-	```mask
-	// A
-	.container > @body;
-	// B
-	@body {
-		'Lorem nodes here'
-	}
-	// A+B
-	.container {
-		'Lorem nodes here'
-	}
-	```
-- Merge attribute
+    ```mask
+    // A
+    .container > @body;
+    // B
+    @body {
+        'Lorem nodes here'
+    }
+    // A+B
+    .container {
+        'Lorem nodes here'
+    }
+    ```
 
-	```mask
-	// A
-	@icon > i.fa.fa-@[attr.name] data-id='@attr.id';
-	// B
-	@icon name='plus' id='foo';
-	// A+B
-	i.fa.fa-plus data-id='foo';
-	```
-- Wrapp merged template. Use the `placeholder` **keyword** to insert current template.
+- Merge attributes
 
-	```mask
-	// A
-	@header > h4 > @placeholder;
-	@content > article > @placeholder;
-	
-	// B
-	@content { 'Lorem nodes here' }
-	// A + B
-	article  { 'Lorem nodes here' }
-	```
+    ```mask
+    // A
+    @icon > i.fa.fa-@[attr.name] data-id='@attr.id';
+    // B
+    @icon name='plus' id='foo';
+    // A+B
+    i.fa.fa-plus data-id='foo';
+    ```
 
-	As template `B` does not contain `@header` section, `h4` is not in the resulted template.
+- Wrap merged content. Use `@placeholder` to insert the supplied content.
 
-- `@if`: conditional merging. Values for a condition are taken from the template `B`
+    ```mask
+    // A
+    @header > h4 > @placeholder;
+    @content > article > @placeholder;
 
-	```mask
-	// A	
-	@if (condition) {
-		'Lorem nodes here'
-	}
-	```
-- `@each`: repeat same placeholders from template `B`.
+    // B
+    @content { 'Lorem nodes here' }
+    // A + B
+    article  { 'Lorem nodes here' }
+    ```
 
-	```mask
-	// A
-	@each (panel) {
-		.panel name='@attr.name' > .panel-container {
-			h4  > @header;
-			div > @body;
-		}
-	}
-	// B
-	@panel name = foo {
-		@header > 'Foo panel'
-		@body > 'Foo content'
-	}
-	@panel name = baz {
-		@header > 'Baz panel'
-		@body > 'Baz content'
-	}
+    Because template `B` does not supply an `@header` section, the resulting template does not include `h4`.
 
-	// A + B
-	.panel name='foo' > .panel-container {
-		h4  > 'Foo panel'
-		div > 'Foo content'
-	}
-	.panel name='baz' > .panel-container {
-		h4  > 'Baz panel'
-		div > 'Baz content'
-	}
-	```
+- `@if`: merge conditionally, using values supplied by template `B`.
 
-### Small real world example.
+    ```mask
+    // A
+    @if (condition) {
+        'Lorem nodes here'
+    }
+    ```
 
-Are you tired to repeat yourself all the time with twitters bootstrap buttons?
+- `@each`: repeat a template for matching placeholders supplied by template `B`.
+
+    ```mask
+    // A
+    @each (panel) {
+        .panel name='@attr.name' > .panel-container {
+            h4  > @header;
+            div > @body;
+        }
+    }
+    // B
+    @panel name = foo {
+        @header > 'Foo panel'
+        @body > 'Foo content'
+    }
+    @panel name = baz {
+        @header > 'Baz panel'
+        @body > 'Baz content'
+    }
+
+    // A + B
+    .panel name='foo' > .panel-container {
+        h4  > 'Foo panel'
+        div > 'Foo content'
+    }
+    .panel name='baz' > .panel-container {
+        h4  > 'Baz panel'
+        div > 'Baz content'
+    }
+    ```
+
+### A practical example
+
+A reusable component can reduce repeated markup for Bootstrap buttons:
+
 ```mask
 button.btn.btn-success x-tap='fooSignal' {
-	span.glyphicon.glyphicon-plus;
-	'Foo Text'
+    span.glyphicon.glyphicon-plus;
+    'Foo Text'
 }
 ```
-Create the component.
+
+Extract the button markup into a component:
+
 ```mask
-define actionBtn {
-	button.btn.btn-@[attr.type || 'success'] x-tap='@attr.signal' {
-		span.glyphicon.glyphicon-@[attr.icon];
-		@placeholder;
-	}	
+define ActionBtn {
+    button.btn.btn-@[attr.type || 'success'] x-tap='@attr.signal' {
+        span.glyphicon.glyphicon-@[attr.icon];
+        @placeholder;
+    }
 }
 ```
-And use it everywhere in the project
+
+Then use the component throughout the project:
+
 ```mask
-actionBtn 
-	type   = warn 
-	signal = editFooBar 
-	icon   = pencil >  'Edit the FooBar'
+ActionBtn
+    type   = warn
+    signal = editFooBar
+    icon   = pencil >  'Edit the FooBar'
 ```
-First of all, it is more readable then the raw bootstrap example. And afterwards, we can change the implementation of the `actionBtn` any time, and add some features, like spinner indicator on click, etc.
+
+The component makes each button declaration easier to read. It also lets you change the shared `ActionBtn` implementation in one place, for example to show a loading indicator after a click.
 
 ----
 :checkered_flag:

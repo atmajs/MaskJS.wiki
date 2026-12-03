@@ -1,22 +1,22 @@
 ##### &#9776;
 
 - `1` [`if`](#1-if)
-- `2` [`for..in`](#2-for-in)
-- `3` [`for..of`](#3-for-of)
+- `2` [`for..in`](#2-forin)
+- `3` [`for..of`](#3-forof)
 - `4` [`each`](#4-each)
 - `5` [`switch`](#5-switch)
 - `6` [`repeat`](#6-repeat)
 - `7` [`visible`](#7-visible)
 - `8` [Extensibility](#8-extensibility)
-- `9` [Binded statements](#9-bindings)
+- `9` [Bound statements](#9-bindings)
 
 ## `1` `if`
 
-Controls render flow. If the condition is `true` all subnodes are rendered, otherwise goes to next `else`. 
+Renders the child nodes when the condition is truthy. Otherwise, evaluation continues to the next `else if` or `else` branch.
 
 ```mask
 if (CONDITION) {
-	/*nodes*/
+    /*nodes*/
 }
 else if (CONDITION) {
 
@@ -28,92 +28,96 @@ else {
 
 ## `2` `for..in`
 
-Loops over the objects keys and values; renders on every iteration subnodes with current key, value.
+Iterates over an object's keys and values, rendering the child nodes for each entry.
 
-> :exclamation: Statment uses controllers scope to store references to current `key` or `value` variables. That means, that the current `Model` is also passed to subnodes
+> :exclamation: The statement stores the current key and value in controller scope. Child nodes still receive the surrounding model.
 
 ```mask
 for (KEY_NAME in OBJECT) {
-	/*nodes*/
+    /*nodes*/
 }
 for ((KEY_NAME, VALUE_NAME) in OBJECT) {
-	/*nodes*/
+    /*nodes*/
 }
 ```
+
 > ```mask
 for (keyProp in user) {
-	div > 'Property of the user: ~[keyProp]'
+    div > 'Property of the user: ~[keyProp]'
 }
 for ((name, value) in user) {
-	if (value != null) {
-		'Prop: ~[name]; Stringified value: ~[: value.toString()]'
-	}
+    if (value != null) {
+        'Prop: ~[name]; Stringified value: ~[: value.toString()]'
+    }
 }
 ```
 
 ## `3` `for..of`
 
-Loops over the array values. _Similar to `for..in`_
+Iterates over array values, exposing each item and, optionally, its index.
 
-> :exclamation: Statment stores variables in the `controllers` scope. So parents model is accessible.
+> :exclamation: Loop variables are stored in controller scope, so the surrounding model remains available.
 
 ```mask
 for (ITEM_NAME of ARRAY) {
-	/*nodes*/
+    /*nodes*/
 }
 for ((ITEM_NAME, INDEX_NAME) of ARRAY) {
-	/*nodes*/
+    /*nodes*/
 }
 ```
 
 ## `4` `each`
 
-Loops over the array
+Iterates over an array, using each item as the model for its child nodes.
 
-> :exclamation: On each iteration new `models` scope is created for the array
+> :exclamation: Each iteration sets the current model to the corresponding array item.
 
-Though parents scope is not accessible, but this approach is good for incapsulation. We suggest to use this statement over `for..of`, unless you really need the access to the parents Model
+Use `each` when the child template should work directly with an item as its model. Use `for..of` when it needs a named item variable while retaining the surrounding model. Component scope remains separate from the current model.
 
 ```mask
 each (ARRAY) {
-	/*nodes*/
+    /*nodes*/
 }
 ```
+
 > ```mask
 each (users) {
-	'Username: ~[name]'
+    'Username: ~[name]'
 }
 ```
 
 ## `5` `switch`
 
-Controls render flow
+Selects a branch by comparing the expression with each `case` value.
 
 ```mask
 switch (EXPRESSION) {
-	case (expression1) {
-		/*nodes*/
-	}
-	case (expression2) {
-		/*nodes*/	
-	}
-	case (expressionN) {
-		/*nodes*/	
-	}
-	default {
-		/*nodes*/
-	}
+    case (expression1) {
+        /*nodes*/
+    }
+    case (expression2) {
+        /*nodes*/
+    }
+    case (expressionN) {
+        /*nodes*/
+    }
+    default {
+        /*nodes*/
+    }
 }
 ```
 
 ## `6` `repeat`
 
-Render nodes N times. For each iteration there is a current `index` in controllers scope.
+Renders the child nodes for a range of indices. The current `index` is available in controller scope.
+
 ```mask
 repeat (START_INDEX..END_INDEX) {
-	/*nodes*/
+    /*nodes*/
 }
 ```
+
 > ```mask
 repeat (3..5) > log(index);
 // In console:
@@ -124,37 +128,41 @@ repeat (3..5) > log(index);
 
 ## `7` `visible`
 
-Controlls visibility state of the subnodes. If condition is `false` the statement still renders all the subnodes, but applies `display:none` to the elements.
+Controls the visibility of its child elements. When the condition is false, the children are still rendered, but their elements receive `display: none`.
+
 ```mask
 visible (CONDITION) {
-	/*nodes*/
+    /*nodes*/
 }
 ```
+
 > ```mask
 visible(name.indexOf('foo') !== 1) {
-	h4 > '~[name]'
+    h4 > '~[name]'
 }
 ```
 
-# `8` [Extensibility](#extensibility)
+# `8` Extensibility
 
-> :warning: It is a low level work with the Mask's Parser and Builder. You would rare need to add here something.
+> :warning: This is a low-level extension point for the parser and builder. Most applications can use the built-in statements.
 
-All the statements are based on MaskJS Extensibility. You can easily add new behaviour control, etc.
+Register a statement handler to implement custom rendering or control flow:
+
 ```javascript
 mask.registerStatement(name, function(node, model, ctx, container, ctr){
-	// perform smth. with a node and all the subnodes
+    // perform smth. with a node and all the subnodes
 });
 ```
 
-You can even register a custom parser, in case you want to provide some other syntax to parse a node:
+Register a custom parser when a node needs its own syntax:
+
 ```javascript
 mask.registerParser(name, function(string, index, length, parentNode) {
-	// perform parsing
-	// set the index to the postion, from which
-	//    Mask should continue to parse the template
-	var node = MyNewNode();
-	return [ node,  index ];
+    // perform parsing
+    // set the index to the postion, from which
+    //    Mask should continue to parse the template
+    var node = MyNewNode();
+    return [ node,  index ];
 });
 ```
 
@@ -162,19 +170,30 @@ mask.registerParser(name, function(string, index, length, parentNode) {
 
 :orange_book: [Read more...**&crarr;**](https://github.com/atmajs/mask-binding)
 
-All the above statements can be bound to the model. On the model change UI will be accordingly refreshed. Just add `+`_(plus)_ sign before
+Use the `+` variants of supported statements when the UI should respond to changes in the model or component scope. Ordinary statements make their decisions during rendering.
 
 ```mask
 +if (isPanelVisible) {
-	div > 'Hello'
+    div > 'Hello'
+}
+
++for (user of users) {
+    li > '~[bind: user.name]'
+}
+
++each (users) {
+    li > '~[bind: name]'
 }
 
 +switch (state) {
-	case ('foo') > i > 'Foo'
-	case ('bar') > b > 'Bar'
+    case ('foo') > i > 'Foo'
+    case ('bar') > b > 'Bar'
 }
-// etc.
 ```
+
+Binding the collection and binding an item's properties are separate concerns: `+for`/`+each` update the rendered list, while `~[bind: user.name]` updates a rendered name.
+
+Keep `+if`, `+for`, `+each`, and related supported forms as the authoring convention. Do not replace them with `observe`/`await` inside ordinary statements. For asynchronous data, use an asynchronous component hook or the existing `await (...)` block. See [bound expressions](1-Markup#34-bound-expressions) for interpolation bindings.
 
 ----
 :checkered_flag: If you have any questions, please [open](https://github.com/atmajs/MaskJS/issues/new) an issue or [mail](mailto:team@atmajs.com) us.

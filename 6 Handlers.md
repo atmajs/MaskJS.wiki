@@ -1,5 +1,5 @@
 - `1` [Register](#1-register)
-- `2` [Define _(Javascript)_](#2-definition)
+- `2` [Define _(JavaScript)_](#2-definition)
 - `3` [Render flow](#3-render-flow)
 
 # `1` Register
@@ -8,78 +8,78 @@
 mask.registerHandler(TAG_NAME, Function | Object)
 ```
 
-Binds a handler (component) to a tag.
+Registers a component handler for a tag name.
 
 # `2` Definition
 
-> :exclamation: Low-level api. Use [Compo](https://github.com/atmajs/mask-compo) to create components, as it has much more features to eliminate a lot of boilerplate for you
+> :exclamation: This is the low-level handler API. Use [Compo](https://github.com/atmajs/mask-compo) for application components to get lifecycle hooks, events, slots, and other features without implementing them yourself.
 
 ### `Function`
 
-Components constructor. All the methods and properties are **optional**.
+A function handler is a component constructor. The following methods and properties are **optional**.
 
 - **`tagName: String`** <a name='tagname'>#</a>
 
-	When set, then builder will wrap the childnodes into this element
+    When set, the builder wraps the child nodes in an element with this tag name.
 
 
 - **`attr: Object`** <a name='attr'>#</a>
 
-	Works when `tagName` is set, the element will get this attributes
+    When `tagName` is set, these attributes are applied to the wrapper element.
 
 - **`renderStart(model, ctx, container):Promise|Void`** <a name='tagname'>#</a>
 
-	When defined, builder will call this function, from there a component can redefine the model object and the nodes.
+    The builder calls this method before rendering the child nodes. The component can use it to change its model or nodes.
 
-	:star: **Async**
+    :star: **Async**
 
-	To create an async component just return a promise.
+    With the Component abstraction, return a Promise from `onRenderStart` to pause child rendering until initialization completes. A raw handler must implement the corresponding pause/resume behavior; returning a Promise from a raw `renderStart` method alone is not sufficient.
 
 - **`renderStartClient(model, ctx, container)`** <a name='renderStartClient'>#</a>
 
-	Is called when the component was rendered in NodeJS, as `renderStart` is called only once during the process
+    Runs during client bootstrap for a component rendered on the server. Its initial `renderStart` call has already run on the server.
 
 - **`render(model, ctx, container)`** <a name='render'>#</a>
 
-	Component has full responsibility for the render process. _The Builder does not render the subnodes and does nothing._
+    Overrides the default rendering process. The component is responsible for producing its output; the builder does not automatically render its child nodes.
 
 - **`renderEnd(elements, model, ctx, container)`** <a name='renderEnd'>#</a>
 
-	When the builder is ready with render, this function is called and created elements are passed to it.
+    Called after the child nodes have been rendered, with the created elements.
 
 - **`renderEndServer(elements, model, ctx, container)`** <a name='renderEndServer'>#</a>
 
-	Is called when the component was rendered in NodeJS, as normally the `renderEnd` is called once and always on client-side.
+    Provides the server-side end hook in a server-rendered application. The browser runs `renderEnd` during client initialization.
 
 - **your properties and methods**
 
-	Any other stuff you may want to use in the component
+    Add any application-specific properties and methods the component needs.
 
 ### `Object`
 
-The constructor is then created with this Object as a `prototype`. _For the possible methods and properties see the `Function` option_
+An object handler provides the component definition used to create its constructor and prototype. It supports the methods and properties listed above.
 
 # `3` Render flow
 
-When `render` function is not overriden
+When the component does not override `render`, the lifecycle depends on the rendering environment:
 
 - Browser only
 
-	- `renderStart`
-	- `renderEnd`
+    - `renderStart`
+    - `renderEnd`
 
-- NodeJS only
-	
-	- `renderStart`
+- Node.js only
 
-- Isomorphic
+    - `renderStart`
 
-	- Server
-		- `renderStart`
-		- `renderEndServer`
-	- Browser
-		- `renderStartClient`
-		- `renderEnd`
+- Server rendering with client bootstrap
+
+    - Server
+        - `renderStart`
+        - `renderEndServer`
+    - Browser
+        - `renderStartClient`
+        - `renderEnd`
 
 
 ----

@@ -1,13 +1,13 @@
-- A template can import/include many file types:
-	- **Mask**       — import components or nodes from other `*.mask` files.
-	- **Javascript** — `CommonJS` modules are used, but via the configuration a javascript module loader can be defined to support any module system.
-	- **JSON**       — load data from files or APIs to use it within templates
-	- **HTML**       — load html and parse it to `Mask AST`, so that it can be used as generic `mask` nodes.
-	- **Style**      — load `css` styles.
+- Templates can import several resource types:
+    - **Mask**       — import components or nodes from other `*.mask` files.
+    - **JavaScript** — The default loader uses CommonJS-style exports. Configure a custom script loader to use another module system.
+    - **JSON**       — load data from files or APIs for use in templates.
+    - **HTML**       — load HTML and parse it into a Mask AST for use as template nodes.
+    - **Style**      — load CSS stylesheets.
 - A template can export components or nodes.
-- Imports are loaded in parallel.
+- Imports normally load in parallel; the configured transport may impose its own execution order.
 
-> :package: Use [Mask Optimizer](https://github.com/atmajs/mask-optimizer) to create single **style**, **markup** and **script** files from many sources.
+> :package: Use [Mask Optimizer](https://github.com/atmajs/mask-optimizer) to combine source files into **style**, **markup**, and **script** bundles.
 
 ----
 
@@ -15,64 +15,64 @@
 
 - `1` [Export](#1-export)
 - `2` [Import](#2-import)
-	- `2.1` [Path](#21-path-handling)
-	- `2.2` [Asynchronous import](#22-asynchronous-import)
-		- `2.2.1` [Async Mask](#221-async-mask)
-		- `2.2.2` [Async Javascript/Json](#222-async-javascript-json)
-		- `2.2.3` [Async Styles](#223-async-styles)
-		- `2.2.4` [Progress](#224-progress)
-	- `2.3` [Mask module](#23-mask-module)
-		- `2.3.1` [Embed](#231-embed)
-		- `2.3.2` [Import nodes](#232-import-nodes)
-		- `2.3.3` [Import components](#233-import-components)
-	- `2.4` [Javascript module](#24-javascript-module)
-	- `2.5` [Data module](#25-data-module)
-	- `2.6` [Style module](#26-style-module)
-	- `2.7` [HTML module](#27-html-module)
+    - `2.1` [Path](#21-path-handling)
+    - `2.2` [Asynchronous import](#22-asynchronous-import)
+        - `2.2.1` [Async Mask](#221-async-mask)
+        - `2.2.2` [Async JavaScript/JSON](#222-async-javascriptjson)
+        - `2.2.3` [Async Styles](#223-async-styles)
+        - `2.2.4` [Progress](#224-progress)
+    - `2.3` [Mask module](#23-mask-module)
+        - `2.3.1` [Embed](#231-embed)
+        - `2.3.2` [Import nodes](#232-import-nodes)
+        - `2.3.3` [Import components](#233-import-components)
+    - `2.4` [JavaScript module](#24-javascript-module)
+    - `2.5` [Data module](#25-data-module)
+    - `2.6` [Style module](#26-style-module)
+    - `2.7` [HTML module](#27-html-module)
 
 - `3` [Loaders](#3-loaders)
-	- `3.1` [Mask, Html, Json](#31-mask-html-json)
-	- `3.2` [Javascript](#32-javascript)
-	- `3.3` [Style](#33-style)
+    - `3.1` [Mask, HTML, JSON](#31-mask-html-json)
+    - `3.2` [JavaScript](#32-javascript)
+    - `3.3` [Style](#33-style)
 
 # `1` Export
 
-There are no keywords and no specific syntax to export things, thats why any template can be rendered as a root template. But when a template is requested as a module, then exported are:
-- Components, which are created with `define` directive
-- Nodes. All generic Mask Nodes.
+Mask templates do not need an explicit export keyword and can also be rendered as root templates. When loaded as a module, a template exports:
+- Components declared with `define`.
+- Its ordinary template nodes.
 
 
-Basic examples
+Examples:
 
 - **Export generic nodes**
 
-	```mask
-	// baz.mask
-	h4 #baz > 'Baz'
-	```
+    ```mask
+    // baz.mask
+    h4 #baz > 'Baz'
+    ```
 
 - **Create and export components**
 
-	```mask
-	// foo.mask
-	define foo {
-	    /* definition */
-	}
-	```
+    ```mask
+    // foo.mask
+    define foo {
+        /* definition */
+    }
+    ```
 
 - **Create and export components and nodes**
 
-	```mask
-	// foo.mask
-	define foo {
-	    /* definition */
-	}
-	define baz {
-		/* definition */
-	}
-	h4 #qux  > 'Lorem ~[name]'
-	h4 #quux > 'Ipsum'
-	```
+    ```mask
+    // foo.mask
+    define foo {
+        /* definition */
+    }
+    define baz {
+        /* definition */
+    }
+    h4 #qux  > 'Lorem ~[name]'
+    h4 #quux > 'Ipsum'
+    ```
 
 
 # `2` Import
@@ -93,8 +93,9 @@ import async Baz as Title, Foo from './baz';
 import User from '/models/User.js';
 ```
 
-Type of the imported module is parsed by extension, or is `mask` per default.
-To specify the type manually use `is` keywoard.
+The file extension determines the module type; the default is `mask`.
+Use the `is` keyword to specify a type explicitly:
+
 ```mask
 import * as Data from '/api/v1/application/data' is json;
 log(Data);
@@ -105,46 +106,47 @@ log(Data);
 
 ## `2.1` Path Handling
 
-File extension defines the type of a module. When no extension is provided then `mask` extension will be automatically added.
+The file extension identifies the module type. If the path has no extension, `.mask` is added automatically.
 
 - **Mask**: `mask` or empty file extension
-- **Javascript**: `js`, `es6`, `coffee`
+- **JavaScript**: `js`, `es6`, `coffee`
 - **Style**: `css`, `sass`, `less`
-- **Html**: `html`
+- **HTML**: `html`
 - **Data**: `json`
 
 ##### Root path
 
-In NodeJS this is `process.cwd()`. In Browser this is the `baseURI` of the document. You can also set custom root path:
+The default root is `process.cwd()` in Node.js and the document's `baseURI` in the browser. You can configure a different root:
 
-- _via Javascript_:
+- _via JavaScript_:
 
-	```javascript
-	mask.Module.cfg('base', EXPRESSION);
-	mask.Module.cfg('base', 'foo/'); // e.g
-	```
+    ```javascript
+    mask.Module.cfg('base', EXPRESSION);
+    mask.Module.cfg('base', 'foo/'); // e.g
+    ```
 
 - _via Mask_
 
-	```mask
-	import:base (EXPRESSION);
-	import:base ('foo/'); // e.g
-	```
+    ```mask
+    import:base (EXPRESSION);
+    import:base ('foo/'); // e.g
+    ```
 
 
 
 ##### Absolute path
 
-`/path` - is an absolute path and is concatenated with a root path to get the file path.
+`/path` is resolved against the configured root path.
 
 ##### Relative path
 
-`path`, `./path` - are relative paths to the parents **module** location or parents **component** location. But if the template is the root module, then the `context` is checked for `filename`/`dirname` properties, if they are not set, then the root path is used.
+Paths such as `path` and `./path` are relative to the containing module or component. For a root template, the resolver checks the render context for `filename` or `dirname`. If neither is set, it uses the root path.
 
-Setting the current templates location via context object:
+Set the current template's location through the render context:
+
 ```javascript
 mask.render(template, module, {
-	dirname: '/foo/baz/'
+    dirname: '/foo/baz/'
 })
 ```
 
@@ -152,10 +154,10 @@ mask.render(template, module, {
 
 ## `2.2` Asynchronous import
 
-Use `async` keyword to define particular `import` to be loaded asynchronously. That means the module is not waiting for the dependency to be loaded.
-To use this dependency later in the view use `await` component (_if you are not sure that it will be loaded until then_).
+Use `import async` to let the importing template continue without waiting for that dependency. Wrap its use in an `await` block when it may not yet be ready.
 
 #### `2.2.1` Async Mask
+
 ```mask
 import async Foo from 'Foo';
 
@@ -163,34 +165,35 @@ h4 > 'Header Sample'
 await Foo;
 ```
 
-#### `2.2.2` Async Javascript/Json
+#### `2.2.2` Async JavaScript/JSON
+
 ```mask
 import async Users from '/api/users' is json;
 
 h4 > 'Header'
 // Waits until the json is loaded, and then renders children
 await (Users) {
-	each (Users) > 'Username: ~[userName]'
+    each (Users) > 'Username: ~[userName]'
 }
 ```
 
 #### `2.2.3` Async Styles
 
-Styles are asynchonous per default
+Stylesheets load asynchronously by default.
 
 #### `2.2.4` Progress
 
-Use `@progress` placeholder inside the `await` component.
+Place temporary loading content in the `@progress` block inside `await`.
 
 ```mask
 import async Users from '/api/users' is json;
 await Foo {
-	@progress {
-		'Loading'
-		// Any nodes or components, which are removed
-		// after the load process is ended,
-		// and before actual `Foo` render
-	}
+    @progress {
+        'Loading'
+        // Any nodes or components, which are removed
+        // after the load process is ended,
+        // and before actual `Foo` render
+    }
 }
 ```
 
@@ -200,90 +203,93 @@ await Foo {
 
 #### `2.3.1` Embed
 
-For simple cases you can just embed everything from a module into the requested template. Embedding means the imported template is rendered in-place.
+To include a module's ordinary template nodes at the import location, use an import without a name or alias:
+
 ```mask
 import from 'foo';
 ```
 
 #### `2.3.2` Import Nodes
 
-- **Import all nodes as alias**
+- **Import all nodes under an alias**
 
-	```mask
-	import * as XXX from 'foo';
+    ```mask
+    import * as XXX from 'foo';
 
-	// now `XXX` can be used as normal tag name within the template
-	XXX;
+    // now `XXX` can be used as normal tag name within the template
+    XXX;
 
-	//e.g: use `XXX` nodes to render each item in `foos` array in the model
-	ul > each (foos) > li > XXX;
-	```
+    //e.g: use `XXX` nodes to render each item in `foos` array in the model
+    ul > each (foos) > li > XXX;
+    ```
 
-- **Use css selector to get specific node for an import**
+- **Use a CSS selector to import specific nodes**
 
-	_`filter` method is used to get the node, not the `find`, so it should be the root node in the set._
+    Selection uses `filter`, not `find`: the selector matches root nodes in the exported set, rather than searching their descendants.
 
-	```mask
-	import h4#qux as lorem from 'foo';
+    ```mask
+    import h4#qux as lorem from 'foo';
 
-	lorem;
-	```
+    lorem;
+    ```
 
 #### `2.3.3` Import Components
 
 - By defined name
 
-	```mask
-	import foo from 'foo';
+    ```mask
+    import foo from 'foo';
 
-	ul > each (foos) > li > foo;
-	```
+    ul > each (foos) > li > foo;
+    ```
 
 - By defined name with alias
 
-	```mask
-	import foo as FOO from 'foo';
+    ```mask
+    import foo as FOO from 'foo';
 
-	ul > each (foos) > li > FOO;
-	```
+    ul > each (foos) > li > FOO;
+    ```
 
 > [**&uarr; Up**](#)
 
-## `2.4` Javascript module
+## `2.4` JavaScript module
 
-Imported object is set to the current controllers scope. So it can be accessed in interpolations and in `define` extendings.
+Imported values are added to the current controller's scope. They can be used in interpolations and as bases in `define ... extends` declarations.
 
 - Scope access examples
 
-	```mask
-	import * as App from '/configs/application.js';
+    ```mask
+    import * as App from '/configs/application.js';
 
-	h4 > '~[App.name]'
-	```
-	```mask
-	import name from '/configs/application.js';
+    h4 > '~[App.name]'
+    ```
 
-	h4 > '~[name]'
-	```
+    ```mask
+    import name from '/configs/application.js';
+
+    h4 > '~[name]'
+    ```
 
 - Component definition
 
-	```mask
-	import * as Utils from '/helpers/baseutils.js';
+    ```mask
+    import * as Utils from '/helpers/baseutils.js';
 
-	define foo extends Utils {
-		/* definition */
-	}
-	```
+    define foo extends Utils {
+        /* definition */
+    }
+    ```
 
 > [**&uarr;** Up](#)
 
 ## `2.5` Data module
 
-_Similar to Javascript_
+_Similar to JavaScript_
+
 ```json
 {
-	"application": "Foo App"
+    "application": "Foo App"
 }
 ```
 
@@ -296,11 +302,12 @@ h4 > '~[Config.application]'
 
 ## `2.6` Style module
 
-Speaking about the UI it is always needed for a component to load stylesheets. `Import` can load them for you.
+A component can declare its stylesheet dependencies with `import`:
 
 ```css
 #foo { background: red; }
 ```
+
 ```mask
 import from 'foo.css';
 section #foo > 'Lorem ipsum' // has then red background color
@@ -310,15 +317,16 @@ section #foo > 'Lorem ipsum' // has then red background color
 
 ## `2.7` HTML module
 
-Similar to `*.mask` HTML is loaded and parsed to `Mask AST`
+Like a `.mask` file, an HTML module is loaded and parsed into a Mask AST.
 
 ```html
 Lorem <i>ipsum</i>
 ```
+
 ```mask
 import * as MyTemplate from 'lorem.html';
 section #foo {
-	MyTemplate;
+    MyTemplate;
 }
 ```
 
@@ -326,40 +334,46 @@ section #foo {
 
 > [**&uarr;** Up](#)
 
-## `3.1` Mask, Html, Json
+## `3.1` Mask, HTML, JSON
 
-#### NodeJS
-`fs` module is used to load the mask files
+#### Node.js
+
+The `fs` module loads template files.
 
 #### Browser
-`XMLHttpRequest` is used to load the files
+
+The default browser transport loads files with `XMLHttpRequest`.
 
 #### Custom loader
+
 ```javascript
 mask.cfg('getFile', function (path) {
-	// should return Promise or Deferred
-	// and when ready resolve with the string, or reject with an `Error`.
+    // should return Promise or Deferred
+    // and when ready resolve with the string, or reject with an `Error`.
 })
 ```
 
-> :grey_exclamation: `JSON.parse` is used for `json` data
+> :grey_exclamation: `JSON.parse` converts JSON file contents into data objects.
 
 
 > [**&uarr;** Up](#)
 
-## `3.2` Javascript
+## `3.2` JavaScript
 
-#### NodeJS
-`require` is used to load the javascript module
+#### Node.js
+
+`require` loads JavaScript modules.
 
 #### Browser
-`<script src>` tag is used to load the module. MaskJS also provides global `module` object to simulate `CommonJS` exports.
+
+The default browser transport loads modules through `<script src="...">` elements. MaskJS supplies a global `module` object to capture CommonJS-style `module.exports`.
 
 #### Custom loader
+
 ```javascript
 mask.cfg('getScript', function (path) {
-	// should return Promise or Deferred
-	// and when ready resolve with `exported` object, or reject with an `Error`.
+    // should return Promise or Deferred
+    // and when ready resolve with `exported` object, or reject with an `Error`.
 })
 ```
 
@@ -367,17 +381,20 @@ mask.cfg('getScript', function (path) {
 
 ## `3.3` Style
 
-#### NodeJS
-Not loading.
+#### Node.js
+
+Stylesheets are not loaded in Node.js.
 
 #### Browser
-`<link href>` tag is used.
 
-#### Custom load
+A `<link rel="stylesheet" href="...">` element loads the stylesheet.
+
+#### Custom loader
+
 ```javascript
 mask.cfg('getStyle', function(path) {
-	// should return Promise or Deferred
-	// and when ready just resolve it
+    // should return Promise or Deferred
+    // and when ready just resolve it
 })
 ```
 
